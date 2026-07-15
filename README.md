@@ -100,9 +100,10 @@ you to run something you can't audit. Issues and PRs welcome.
 
 ## License
 
-TBD (MIT expected).
+MIT — see [LICENSE](LICENSE).
 
 ---
 
-*Reference doc: [`docs/COMMIT_GUIDE.md`](docs/COMMIT_GUIDE.md) — every hook, every gate check,
-every bypass token, in full.*
+*Docs: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — how it works, what exists today, the
+single-use authorization design. [`docs/SECURITY.md`](docs/SECURITY.md) — threat model + escape
+hatch. [`docs/COMMIT_GUIDE.md`](docs/COMMIT_GUIDE.md) — deep reference (legacy/aspirational).*
