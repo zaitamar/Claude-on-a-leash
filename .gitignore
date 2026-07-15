@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Local state (never commit secrets/logs — these live under ~/.claude/state)
+gate_secret.key
+hook_manifest.json
+gate_log.jsonl
+*.lock
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp

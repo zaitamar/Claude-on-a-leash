@@ -1,0 +1,142 @@
+# leash.toml — the single source of truth for Claude on a Leash.
+#
+# This is the ONE file you edit to adapt the system to your project. You never
+# fork hook code. Every check reads its behavior from here. Copy this file,
+# tune the toggles, and pass it to install.py.
+#
+# Precedence: values here override built-in defaults. Anything omitted uses the
+# default shown in the comment.
+
+# ─────────────────────────────────────────────────────────────────────────────
+# [core] — language-agnostic. Applies to any repo, any language.
+# ─────────────────────────────────────────────────────────────────────────────
+[core]
+# Master switch. false = install nothing, hooks become no-ops.
+enabled = true
+
+# Self-protection ("hard mode"). When true:
+#   - hook files are set read-only (attrib +R / chmod a-w)
+#   - a signed manifest detects any tampering (fail-closed)
+#   - editing a protected file requires today's rotating token
+#     (fetch via `python hooks/show_authcode.py` in a real terminal)
+# Off by default so newcomers can't lock themselves out. Turn on when you want
+# Claude unable to disable its own guardrails.
+tamper_lock = false
+
+# Paths the tamper layer protects (only meaningful if tamper_lock = true).
+protected_paths = ["~/.claude/hooks/", "~/.claude/settings.json", "~/.claude/CLAUDE.md"]
+
+# Where the HMAC-chained evidence log is written. Always on.
+evidence_log = "~/.claude/state/gate_log.jsonl"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# [auth] — how a human authorizes editing a protected file / overriding a gate.
+# Authorization is a SINGLE-USE signature over a fresh nonce: the blocking hook
+# prints a nonce, you sign it, paste the token; it is consumed on first use and
+# invalid on the next message. See docs/SECURITY.md.
+# ─────────────────────────────────────────────────────────────────────────────
+[auth]
+# mode 0 = evidence-only: no token. Tampering is logged + manifest-detected, not
+#          blocked. Safe default; nothing to lock yourself out of.
+# mode 1 = local passphrase lockout: you run `python authorize.py`, which signs
+#          the nonce with a PASSPHRASE-encrypted key (interactive). Claude cannot
+#          reproduce it — its shell is non-interactive and it lacks the passphrase.
+# mode 2 = off-box: you sign the nonce on a SEPARATE device (phone/hardware key);
+#          only the public key lives here. Claude's tools cannot reach the signer.
+mode = 0
+
+# Mode 1 signing backend: "ssh" (ssh-keygen -Y; no pip dependency) |
+# "cryptography" (pip lib) | "auto" (prefer ssh, else cryptography).
+backend = "auto"
+
+# Key material. The verify-side (public_key / allowed_signers) is auto-added to
+# protected_paths so an agent cannot swap in its own keypair.
+private_key     = "~/.claude/state/leash_authz_ed25519"        # mode 1 only
+public_key      = "~/.claude/state/leash_authz_ed25519.pub"
+allowed_signers = "~/.claude/state/leash_authz_allowed_signers"  # ssh backend
+
+# Single-use nonce time-to-live (seconds).
+challenge_ttl = 600
+
+# ─────────────────────────────────────────────────────────────────────────────
+# [gate] — the commit gate. Fires on `git commit`.
+# ─────────────────────────────────────────────────────────────────────────────
+[gate]
+# NEVER-bypassable safety checks. Recommend leaving all true.
+block_no_verify = true       # refuse --no-verify / -n / core.hooksPath= overrides
+block_secrets   = true       # scan staged files for credentials (needs detect-secrets)
+todo_staleness  = true       # refuse past-due TODO(YYYY-MM-DD) markers
+
+# Regexes banned in any staged diff (never bypassable). Add your own footguns.
+# Examples: focused tests, debug prints, skip markers.
+anti_patterns = [
+    "\\.only\\(",            # focused test left in (jest/mocha/vitest)
+    "DEBUG\\s*=\\s*True",
+]
+
+# Secret scanner command (must exit non-zero on findings). Empty = skip.
+secrets_cmd = "detect-secrets scan --baseline .secrets.baseline"
+
+# Bypassable checks (need a token in the commit message):
+block_test_deletion = true   # [GATE-OVERRIDE: reason=...]
+
+# ─────────────────────────────────────────────────────────────────────────────
+# [guards] — pre-tool bash/powershell guards. Fire before a command runs.
+# ─────────────────────────────────────────────────────────────────────────────
+[guards]
+destructive_bash = true      # block rm -rf /, mkfs, dd, curl|sh, force-push to protected branch
+git_discard      = true      # block checkout --, reset --hard, clean -f, stash drop (shows lost diff)
+autosnapshot     = true      # snapshot working tree to refs/snapshots/ before risky git ops (silent)
+
+# Branches force-push is refused against.
+protected_branches = ["main", "master"]
+
+# ─────────────────────────────────────────────────────────────────────────────
+# [push] — the push gate. Fires on `git push`. 5-minute budget, block on fail.
+# ─────────────────────────────────────────────────────────────────────────────
+[push]
+enabled           = true
+coverage_min      = 85       # percent, on changed files; 0 = skip coverage check
+dep_audit         = true     # pip-audit / npm audit per language pack
+# Bypass entire push gate: [PUSH-OVERRIDE: reason=<10+ chars>] in a recent commit.
+
+# ─────────────────────────────────────────────────────────────────────────────
+# [session] — session-level hooks.
+# ─────────────────────────────────────────────────────────────────────────────
+[session]
+banner        = true         # print enforcement status + integrity check at session start
+claim_evidence = false       # flag "done"/metric claims lacking paired evidence (opinionated)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# [lang.python] — Python reference pack. Disable if not a Python repo.
+# ─────────────────────────────────────────────────────────────────────────────
+[lang.python]
+enabled          = true
+lint             = "ruff check"       # empty = skip
+format_check     = "ruff format --check"
+typecheck        = "pyright"          # empty = skip; runs strict on staged files
+test_cmd         = "pytest -x -q"     # fast tier on staged modules; empty = skip
+test_dir         = "tests"
+# numpy safety (never bypassable when enabled):
+forbid_bare_rng  = true               # ban np.random.rand/randn/seed — require default_rng(seed)
+forbid_float_eq  = true               # ban == on numpy arrays — require assert_allclose(strict=True)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# [lang.js] — JavaScript/TypeScript pack (stub — contributions welcome).
+# ─────────────────────────────────────────────────────────────────────────────
+[lang.js]
+enabled      = false
+lint         = "eslint"
+format_check = "prettier --check ."
+typecheck    = "tsc --noEmit"
+test_cmd     = "npm test"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# [domain.ml] — opt-in ML/science extension. A worked example of encoding a
+# methodology as gates. Off unless you do numerical/experimental work.
+# ─────────────────────────────────────────────────────────────────────────────
+[domain.ml]
+enabled     = false
+golden_dir  = "tests/golden"          # require a golden test for edited watched modules
+watch       = ["src/models/", "src/pipeline/"]   # modules needing numerical stability
+prereg      = false                   # require hypothesis + success/fail criteria before data access

@@ -1,0 +1,16 @@
+{
+  "_README": "Claude Code hook registrations for Claude on a Leash. install.py merges these into your ~/.claude/settings.json WITHOUT clobbering existing hooks (it backs up first and chains). To wire manually, copy the 'hooks' block into your settings.json. Each command receives the tool-call JSON on stdin; exit 2 blocks the tool call (stderr = reason), exit 0 allows. Paths assume the repo's hooks/ dir was copied to ~/.claude/hooks/ preserving the core/ and lib/ layout. Only the hooks that are actually ported are registered here; more are added as they land (see README roadmap).",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.claude/hooks/core/12_pre_bash_destructive.py"
+          }
+        ]
+      }
+    ]
+  }
+}
