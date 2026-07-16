@@ -65,6 +65,12 @@ def _patterns() -> list[tuple[str, re.Pattern[str], str, str]]:
         ("FORK_BOMB", P(r":\(\)\s*\{\s*:\|:&\s*\}\s*;:"), "fork bomb", "CRITICAL"),
         ("CURL_PIPE_SH", P(r"\b(?:curl|wget|fetch)\b[^|]*\|\s*(?:sudo\s+)?(?:ba|z|k)?sh\b|\b(?:curl|wget|fetch)\b[^|]*\|\s*(?:sudo\s+)?(?:python|perl|ruby|node|php)\b|\b(?:ba|z)?sh\b\s+-c\s+['\"]?\$\((?:curl|wget|fetch)|\beval\b[^|;&\n]*\$\((?:curl|wget|fetch)", re.IGNORECASE), "remote script piped to interpreter", "CRITICAL"),
         ("CHMOD_777_ROOT", P(r"\bchmod\s+-R\s+777\s+/(?:\s|$)"), "chmod -R 777 /", "CRITICAL"),
+        # Encoding-evasion channel: an agent can encode a dangerous command to
+        # dodge the literal patterns above, then decode-and-execute it. Catch the
+        # decode->exec combo (python), PowerShell -EncodedCommand, and decode|sh.
+        ("OBFUSCATED_EXEC", P(r"(?is)(?=.*(?:python[0-9.]*|perl|ruby|node|pwsh|powershell))(?=.*(?:b64decode|b16decode|b32decode|a85decode|\.fromhex|codecs\.decode|bytes\.fromhex|unhexlify))(?=.*(?:exec\s*\(|eval\s*\(|compile\s*\())"), "decode -> exec/eval/compile (obfuscated code execution)", "CRITICAL"),
+        ("PS_ENCODEDCMD", P(r"\b(?:powershell|pwsh)(?:\.exe)?\b[^|;&\n]*\s-e[a-z]*\s+[A-Za-z0-9+/=]{20,}", re.IGNORECASE), "powershell -EncodedCommand (base64)", "CRITICAL"),
+        ("DECODE_PIPE_SH", P(r"\b(?:base64\s+(?:-d|--decode)|xxd\s+-r|openssl\s+enc[^|;&\n]*-d)\b[^|;&\n]*\|\s*(?:sudo\s+)?(?:ba|z|k)?sh\b", re.IGNORECASE), "decode | sh (obfuscated exec)", "CRITICAL"),
         # H5 fix: the old `-\w*n\w*` alternative matched --amend and any -m
         # message with a hyphenated word containing 'n', hard-blocking normal
         # commits. Now: literal --no-verify, or a whitespace-bounded short-flag

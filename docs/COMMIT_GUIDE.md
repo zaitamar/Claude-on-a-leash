@@ -77,7 +77,7 @@ Every commit gate run produces an `EvidenceRun` containing per-check `EvidenceRe
 | # | Hook | Purpose | Behavior |
 |---|------|---------|----------|
 | 50 | `50_protect_self.py` | Block shell commands targeting protected paths (`~/.claude/*`) | BLOCK unless auth token |
-| 12 | `12_pre_bash_destructive.py` | Block dangerous shell: `rm -rf /`, force push to main, `--no-verify`, `curl \| sh`, `dd`, `mkfs` | BLOCK; override: `[BASH-DANGER-OK: <reason>]` |
+| 12 | `12_pre_bash_destructive.py` | Block dangerous shell: `rm -rf /`, force push to protected branch, `--no-verify`, `curl \| sh`, `dd`, `mkfs`, and **encoding-evasion** — base64/hex `decode`→`exec`/`eval`/`compile`, PowerShell `-EncodedCommand`, `base64 -d \| sh` (so a dangerous command can't be hidden from the scanner) | BLOCK; CRITICAL patterns (incl. encoding) are never overridable, HIGH patterns override: `[BASH-DANGER-OK: <reason>]` |
 | 30 | `30_pre_commit_gate.py` | **THE COMMIT GATE** — runs all quality checks on `git commit` | BLOCK (exit 2) on any failed check |
 | 31 | `31_pre_push_gate.py` | **THE PUSH GATE** — full tests + coverage + dep audit on `git push` | BLOCK (exit 2) on any failure |
 | 41 | `41_audit_before_run.py` | Force audit before executing recently-edited scripts | BLOCK if no audit block found |

@@ -40,7 +40,7 @@ Every check reads its behavior from `leash.toml`; `hooks/lib/config.py` loads it
 
 | Piece | File(s) | State |
 |-------|---------|-------|
-| Destructive-command guard | `hooks/core/12_pre_bash_destructive.py` | **working** — blocks `rm -rf /`, `--no-verify`, `curl\|sh`, force-push to a protected branch, etc. |
+| Destructive-command guard | `hooks/core/12_pre_bash_destructive.py` | **working** — blocks `rm -rf /`, `--no-verify`, `curl\|sh`, force-push to a protected branch, and **encoding-evasion** (base64/hex `decode`→`exec`/`eval`, PowerShell `-EncodedCommand`, `base64 -d \| sh`) so a dangerous command can't be hidden from the scanner |
 | Authorization core | `hooks/lib/authz.py` | **built + tested** — single-use, action-bound signature tokens |
 | Signing backends | `hooks/lib/crypto_backends.py` | ssh-keygen (no dep) + `cryptography` (Ed25519) |
 | Your signer | `authorize.py` | **built** — `setup` / `sign`, interactive; refuses in a non-interactive shell |
